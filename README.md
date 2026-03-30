@@ -1,6 +1,10 @@
 # grove-p2p
 
-> 🌲 Распределённое обучение ML-моделей через Yggdrasil + I2P + mDNS  
+<p align="center">
+  <img src="docs/cover.png" alt="grove-p2p" width="100%">
+</p>
+
+> 🌲 Распределённое обучение ML-моделей через Yggdrasil + I2P + mDNS
 > Вдохновлён [grove](https://github.com/swarnim-j/grove) — без привязки к локальной сети и Apple Silicon
 
 **Язык / Language / 语言:**
@@ -18,6 +22,10 @@ grove-p2p позволяет объединить несколько машин 
 Ключевое отличие от оригинального grove: тот работает только в локальной WiFi-сети между MacBook через AWDL (протокол AirDrop). grove-p2p работает **везде** — через интернет, локалку, WiFi без роутера.
 
 ## Полный стек
+
+<p align="center">
+  <img src="docs/stack.png" alt="grove-p2p stack" width="100%">
+</p>
 
 ```
 ┌──────────────────────────────────────────────────────────────┐
