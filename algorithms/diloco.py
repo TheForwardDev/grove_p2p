@@ -313,26 +313,23 @@ class SparseLoCo:
 
 # ─── Квантизация ──────────────────────────────────────────────────────────────
 
+_E3M0_LEVELS = np.array([0, 0.25, 0.5, 1.0, 2.0, 4.0, 8.0])
+# Пороги между уровнями (среднее соседних) для быстрого квантования через searchsorted
+_E3M0_THRESHOLDS = np.array([0.125, 0.375, 0.75, 1.5, 3.0, 6.0])
+
+
 def _quantize_e3m0(weights: Weights) -> Weights:
     """
-    Простая симуляция E3M0 (4-bit: 3 бита экспонента, 0 бит мантисса).
-    Реально уменьшает точность до ~8 уровней на знак — но в 8x меньше данных.
-
-    В реальной реализации нужно упаковывать в uint8, здесь симулируем.
+    Симуляция E3M0 (4-bit: 3 бита экспонента, 0 бит мантисса).
+    Использует searchsorted вместо broadcasting — O(N) память вместо O(N*7).
     """
     result = {}
     for key, arr in weights.items():
-        # E3M0 values: ±{0, 1/4, 1/2, 1, 2, 4, 8, inf}
-        levels = np.array([0, 0.25, 0.5, 1.0, 2.0, 4.0, 8.0])
         signs = np.sign(arr)
         abs_arr = np.abs(arr)
-
-        # Найти ближайший уровень
-        indices = np.argmin(
-            np.abs(abs_arr[..., np.newaxis] - levels),
-            axis=-1
-        )
-        quantized = signs * levels[indices]
+        # searchsorted: для каждого значения находит индекс в отсортированных порогах
+        indices = np.searchsorted(_E3M0_THRESHOLDS, abs_arr)
+        quantized = signs * _E3M0_LEVELS[indices]
         result[key] = quantized.astype(arr.dtype)
 
     return result
