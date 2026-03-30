@@ -22,6 +22,7 @@ world.py
 
 import asyncio
 import logging
+import secrets
 import time
 from typing import Optional, Dict, List
 import numpy as np
@@ -108,16 +109,25 @@ async def init_coordinator(
     port: int = 9999,
     use_i2p: bool = False,
     i2p_cluster_name: Optional[str] = None,
+    cluster_token: Optional[str] = None,
 ) -> World:
     """
     Запустить узел как координатор (rank=0).
     Ждёт подключения n_workers воркеров.
     """
-    collective = CollectiveOps(rank=0, world_size=n_workers + 1)
+    world_size = n_workers + 1
+    collective = CollectiveOps(rank=0, world_size=world_size)
     connections_received: List[PeerConnection] = []
     ready_event = asyncio.Event()
+    _next_rank = 1  # автоназначение rank
 
     def on_worker_connect(conn: PeerConnection):
+        nonlocal _next_rank
+        # Если воркер не указал rank или указал дефолтный — назначаем автоматически
+        if conn.peer_rank <= 0 or conn.peer_rank >= world_size:
+            conn.peer_rank = _next_rank
+        _next_rank = max(_next_rank, conn.peer_rank) + 1
+
         connections_received.append(conn)
         collective.add_connection(conn.peer_rank, conn)
         logger.info(f"Воркер rank={conn.peer_rank} подключился ({len(connections_received)}/{n_workers})")
@@ -125,16 +135,24 @@ async def init_coordinator(
         if len(connections_received) == n_workers:
             ready_event.set()
 
-    server = YggdrasilServer(port=port, on_connect=on_worker_connect)
+    # Генерируем токен если не задан — для защиты от несанкционированных подключений
+    if cluster_token is None:
+        cluster_token = secrets.token_urlsafe(16)
+
+    server = YggdrasilServer(
+        port=port, on_connect=on_worker_connect, cluster_token=cluster_token,
+    )
+    server._world_size = world_size  # передаём для handshake
     ygg_addr = await server.start()
 
     print(f"\n{'='*60}")
     print(f"🌲 grove-p2p coordinator запущен!")
     print(f"   Yggdrasil адрес: {ygg_addr}")
     print(f"   Порт: {port}")
+    print(f"   Токен кластера: {cluster_token}")
     print(f"   Ожидаем {n_workers} воркеров...")
     print(f"\n   Команда для воркеров:")
-    print(f"   grove-p2p join {ygg_addr} {port}")
+    print(f"   grove-p2p join {ygg_addr} {port} --token {cluster_token}")
 
     if use_i2p:
         from grove_p2p.discovery.i2p import I2PCoordinatorDiscovery
@@ -163,6 +181,7 @@ async def init_worker(
     use_i2p: bool = False,
     coordinator_i2p_dest: Optional[str] = None,
     cluster_name: Optional[str] = None,
+    cluster_token: Optional[str] = None,
 ) -> World:
     """
     Запустить узел как воркер.
@@ -182,19 +201,26 @@ async def init_worker(
         logger.info(f"Обнаружен координатор через I2P: {coordinator_addr}:{coordinator_port}")
 
     # Определяем rank (можно задать вручную или получить от координатора)
-    rank = my_rank or 1  # временный, реально нужно согласовать с координатором
+    requested_rank = my_rank or 1
 
     print(f"\n{'='*60}")
     print(f"🌿 grove-p2p worker подключается...")
     print(f"   Координатор: {coordinator_addr}:{coordinator_port}")
     print(f"{'='*60}\n")
 
-    conn = await connect_to_coordinator(coordinator_addr, coordinator_port, rank)
+    conn = await connect_to_coordinator(
+        coordinator_addr, coordinator_port, requested_rank,
+        cluster_token=cluster_token,
+    )
 
-    collective = CollectiveOps(rank=rank, world_size=2)  # временно, уточним
+    # Используем rank и world_size, назначенные координатором
+    rank = getattr(conn, 'assigned_rank', requested_rank)
+    world_size = getattr(conn, 'server_world_size', 2) or 2
+
+    collective = CollectiveOps(rank=rank, world_size=world_size)
     collective.add_connection(0, conn)
 
-    world = World(rank=rank, world_size=2, collective=collective)
+    world = World(rank=rank, world_size=world_size, collective=collective)
     print(f"✅ Подключились к координатору: {world}\n")
     return world
 

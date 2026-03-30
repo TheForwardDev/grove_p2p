@@ -10,7 +10,7 @@ import sys
 import os
 import numpy as np
 
-sys.path.insert(0, "/home/claude")
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from grove_p2p.transport.yggdrasil import YggdrasilServer, connect_to_coordinator, PeerConnection
 from grove_p2p.collective.ops import CollectiveOps

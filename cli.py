@@ -29,7 +29,8 @@ logging.basicConfig(
 
 
 def get_ygg_addresses() -> list:
-    """Найти все Yggdrasil адреса на этой машине."""
+    """Найти все Yggdrasil адреса на этой машине (200::/7)."""
+    import ipaddress
     addrs = []
     try:
         result = subprocess.run(
@@ -40,13 +41,13 @@ def get_ygg_addresses() -> list:
             line = line.strip()
             if "inet6" in line:
                 addr = line.split()[1].split("/")[0]
-                # Yggdrasil: 200::/7 (не link-local fe80::, не loopback ::1)
-                if (
-                    addr != "::1"
-                    and not addr.startswith("fe80")
-                    and not addr.startswith("2001:db8")  # документационный
-                ):
-                    addrs.append(addr)
+                try:
+                    ip = ipaddress.ip_address(addr)
+                    # Yggdrasil: 200::/7 — первый байт 0x02 или 0x03
+                    if ip.packed[0] in (0x02, 0x03):
+                        addrs.append(addr)
+                except ValueError:
+                    continue
     except Exception as e:
         addrs = ["(не удалось определить)"]
     return addrs
@@ -118,6 +119,7 @@ def cmd_start(args):
             n_workers=n,
             port=port,
             use_i2p=use_i2p,
+            cluster_token=args.token,
         )
 
         # Запускаем скрипт с world в контексте
@@ -174,6 +176,7 @@ def cmd_join(args):
             world = await init_worker(
                 coordinator_addr=args.addr,
                 coordinator_port=args.port,
+                cluster_token=args.token,
             )
 
         if args.script:
@@ -220,6 +223,7 @@ def main():
     p_start.add_argument("--port", type=int, default=9999, help="TCP порт (default: 9999)")
     p_start.add_argument("--i2p", action="store_true", help="Включить I2P discovery")
     p_start.add_argument("--name", default=None, help="Имя кластера (для I2P)")
+    p_start.add_argument("--token", default=None, help="Токен кластера (генерируется автоматически если не задан)")
 
     # join (worker)
     p_join = subparsers.add_parser("join", help="Подключиться как воркер")
@@ -229,6 +233,7 @@ def main():
     p_join.add_argument("--i2p", action="store_true", help="Использовать I2P discovery")
     p_join.add_argument("--i2p-dest", default=None, help="I2P destination координатора")
     p_join.add_argument("--cluster", default="grove", help="Имя кластера")
+    p_join.add_argument("--token", default=None, help="Токен кластера (от координатора)")
 
     args = parser.parse_args()
 
