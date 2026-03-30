@@ -1,0 +1,75 @@
+# docker-compose.yml
+#
+# Поднять несколько узлов grove-p2p через Docker на одном VPS.
+# Удобно для тестирования без реального Yggdrasil.
+#
+# Использование:
+#   docker-compose up --build
+#
+# Масштабирование (3 воркера):
+#   docker-compose up --build --scale worker=3
+#
+# Отдельные терминалы:
+#   docker-compose up coordinator
+#   docker-compose up worker
+
+version: "3.9"
+
+# Общая сеть для всех контейнеров
+networks:
+  grove_net:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.28.0.0/16
+
+services:
+
+  # ── Координатор ────────────────────────────────────────────────────────────
+  coordinator:
+    build:
+      context: ..
+      dockerfile: examples/Dockerfile
+    container_name: grove-coordinator
+    hostname: coordinator
+    networks:
+      grove_net:
+        ipv4_address: 172.28.0.10
+    environment:
+      - GROVE_ROLE=coordinator
+      - GROVE_N_WORKERS=1         # Сколько воркеров ждать
+      - GROVE_PORT=9999
+      - GROVE_SCRIPT=train_vps_cpu.py
+      - GROVE_THREADS=2
+    ports:
+      - "9999:9999"               # Открываем порт наружу (для внешних воркеров)
+    command: >
+      grove-p2p start
+        /app/examples/${GROVE_SCRIPT:-train_vps_cpu.py}
+        -n ${GROVE_N_WORKERS:-1}
+        --port ${GROVE_PORT:-9999}
+    volumes:
+      - ./outputs:/app/outputs    # Сохраняем результаты
+
+  # ── Воркер ────────────────────────────────────────────────────────────────
+  worker:
+    build:
+      context: ..
+      dockerfile: examples/Dockerfile
+    networks:
+      - grove_net
+    environment:
+      - GROVE_ROLE=worker
+      - GROVE_COORDINATOR=172.28.0.10  # IPv4 координатора в docker сети
+      - GROVE_PORT=9999
+      - GROVE_SCRIPT=train_vps_cpu.py
+      - GROVE_THREADS=2
+    depends_on:
+      - coordinator
+    command: >
+      sh -c "sleep 3 && grove-p2p join
+        $${GROVE_COORDINATOR:-172.28.0.10}
+        $${GROVE_PORT:-9999}
+        --script /app/examples/$${GROVE_SCRIPT:-train_vps_cpu.py}"
+    volumes:
+      - ./outputs:/app/outputs

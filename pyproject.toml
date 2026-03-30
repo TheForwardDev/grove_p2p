@@ -1,0 +1,28 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.backends.legacy:build"
+
+[project]
+name = "grove-p2p"
+version = "0.1.0"
+description = "Distributed ML training over Yggdrasil network + I2P discovery"
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.10"
+
+dependencies = [
+    "numpy>=1.24",
+    "msgpack>=1.0",    # быстрая сериализация
+    "i2plib>=0.9",     # I2P SAM bridge (опционально)
+]
+
+[project.optional-dependencies]
+mlx = ["mlx>=0.5"]        # Apple Silicon
+torch = ["torch>=2.0"]    # PyTorch
+
+[project.scripts]
+grove-p2p = "grove_p2p.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["grove_p2p*"]

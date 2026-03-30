@@ -1,0 +1,67 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+.Python
+*.so
+
+# Virtual environments
+.venv/
+venv/
+env/
+grove-venv/
+*.egg-info/
+dist/
+build/
+
+# pip
+*.egg
+pip-log.txt
+
+# ML / модели
+*.pt
+*.pth
+*.bin
+*.safetensors
+*.gguf
+smollm2-lora-grove/
+checkpoints/
+runs/
+
+# Данные и датасеты
+data/
+datasets/
+*.csv
+*.jsonl
+*.parquet
+
+# Логи
+*.log
+logs/
+outputs/
+
+# Конфиги с секретами
+.env
+*.key
+*.pem
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Тесты
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Yggdrasil / i2pd ключи (если вдруг попадут)
+*.json.bak
+yggdrasil.conf
+i2pd/
